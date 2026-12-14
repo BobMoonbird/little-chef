@@ -3,7 +3,9 @@ import type { Recipe } from "@little-chef/shared";
 import { cToF, formatClock, formatShort } from "@little-chef/shared";
 import { api } from "../api";
 import { putRecipe, useRecipe } from "../store";
-import { back } from "../router";
+import { back, navigate } from "../router";
+import { act, kitchenNow } from "../kitchen";
+import { usedItems } from "./UsedUp";
 import { Empty, Icon, Spinner, Thumb, TopBar, closeSheet, openSheet, toast, viewImages } from "../ui";
 import { addMinute, dismiss, ensurePush, left, startTimer, togglePause, unlockAudio, useNow, useTimers } from "../timers";
 import { Ingredients, unitSystem, useServings } from "./RecipePage";
@@ -71,7 +73,10 @@ export function CookMode({ id }: { id: string }) {
     sessionStorage.removeItem(doneKey(id));
     for (const t of timers.filter((t) => t.recipeId === r.id)) dismiss(t.id);
     toast("Nice. Logged as cooked today.");
-    back(`/r/${r.id}`);
+    const k = await kitchenNow();
+    if (k?.week[r.id]) void act({ t: "week.del", recipeId: r.id });
+    if (k && usedItems(k, r).length) navigate(`/r/${r.id}/used`, { replace: true });
+    else back(`/r/${r.id}`);
   };
 
   return (

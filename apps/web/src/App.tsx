@@ -14,6 +14,9 @@ import { EditScreen } from "./screens/Edit";
 import { LinkScreen, ManualScreen, ScreenshotsScreen } from "./screens/Add";
 import { ImportScreen } from "./screens/Imports";
 import { Later } from "./screens/Later";
+import { PantryScreen } from "./screens/Pantry";
+import { PantrySetup } from "./screens/PantrySetup";
+import { UsedUp } from "./screens/UsedUp";
 
 const TABS: Array<[string, string, IconName]> = [
   ["/", "Recipes", "menu_book"],
@@ -33,7 +36,10 @@ function route(path: string) {
   if (path === "/add/shots") return { el: <ScreenshotsScreen />, tab: null };
   if (path === "/add/link") return { el: <LinkScreen />, tab: null };
   if (path === "/add/manual") return { el: <ManualScreen />, tab: null };
-  if (path === "/pantry") return { el: <Later title="Pantry" icon="kitchen" text="Pantry levels and your shopping list arrive in the next phase." />, tab: "/pantry" };
+  if ((m = match("/r/:id/used", path))) return { el: <UsedUp id={m.id!} />, tab: null };
+  if (path === "/pantry") return { el: <PantryScreen seg="pantry" />, tab: "/pantry" };
+  if (path === "/pantry/list") return { el: <PantryScreen seg="list" />, tab: "/pantry" };
+  if (path === "/pantry/setup") return { el: <PantrySetup />, tab: null };
   if (path === "/chef") return { el: <Later title="Chef" icon="chat_bubble" text="Chef, grounded in your own recipes and trusted sites, arrives after the pantry." />, tab: "/chef" };
   if (path === "/journal") return { el: <Later title="Journal" icon="photo_camera" text="Your cook log with photo feedback arrives in a later phase." />, tab: "/journal" };
   return { el: <RecipeList />, tab: "/" };
@@ -87,7 +93,7 @@ export function App() {
         {offline && (
           <div className="banner w" style={{ marginTop: 8 }}>
             <Icon name="cloud_off" />
-            <span>Offline. Recipes, cook mode and timers still work.</span>
+            <span>Offline. Recipes, cook mode, pantry and the list still work.</span>
           </div>
         )}
         {backupStale && path === "/" && !offline && (

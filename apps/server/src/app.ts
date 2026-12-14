@@ -9,6 +9,7 @@ import {
   LinkImportSchema,
   NoteInputSchema,
   SaveVersionSchema,
+  SyncRequestSchema,
   TimerInputSchema,
   TimerPrefSchema,
 } from "@little-chef/shared";
@@ -31,6 +32,7 @@ import {
   setRating,
   setTimerPref,
 } from "./recipes";
+import { loadKitchen, syncKitchen } from "./kitchen";
 import { deleteTimer, saveSubscription, upsertTimer, vapidPublicKey } from "./push";
 import { lastClaudeOk } from "./claude";
 import { lastBackup } from "./backup-lib";
@@ -126,6 +128,15 @@ export function createApp(db: DB, config: Config) {
     if (b instanceof Response) return b;
     const { createRecipe } = await import("./recipes");
     return c.json(createRecipe(db, { ...b.draft, source: { ...b.draft.source, type: "manual" } }));
+  });
+
+  // ---- pantry, shopping list, week plan -----------------------------------
+  // Phones send queued ops and get the whole kitchen back.
+  app.get("/api/kitchen", (c) => c.json({ state: loadKitchen(db), applied: [] }));
+  app.post("/api/kitchen/sync", async (c) => {
+    const b = await body(c, SyncRequestSchema);
+    if (b instanceof Response) return b;
+    return c.json(syncKitchen(db, b.ops));
   });
 
   // ---- imports -----------------------------------------------------------
