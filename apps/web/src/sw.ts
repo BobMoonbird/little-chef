@@ -23,6 +23,11 @@ registerRoute(
 registerRoute(({ url }) => url.origin === "https://fonts.googleapis.com", new NetworkFirst({ cacheName: "font-css", networkTimeoutSeconds: 3 }));
 registerRoute(({ url }) => url.origin === "https://fonts.gstatic.com", new CacheFirst({ cacheName: "fonts", plugins: [new ExpirationPlugin({ maxEntries: 10 })] }));
 
+// A new version takes over at once instead of waiting for every window to
+// close, which an installed iPhone app almost never does. The page reloads
+// into it (src/update.ts).
+self.addEventListener("install", () => void self.skipWaiting());
+self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener("message", (e) => {
   if (e.data?.type === "SKIP_WAITING") void self.skipWaiting();
 });

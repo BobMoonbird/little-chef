@@ -1,12 +1,12 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { registerSW } from "virtual:pwa-register";
 import "./styles.css";
+import { startUpdates } from "./update";
 import { App } from "./App";
 import { startTimerWatch } from "./timers";
 import { startKitchenSync } from "./kitchen";
 
-registerSW({ immediate: true });
+startUpdates();
 startTimerWatch();
 startKitchenSync();
 createRoot(document.getElementById("root")!).render(
