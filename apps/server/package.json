@@ -1,0 +1,36 @@
+{
+  "name": "@little-chef/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=../../.env src/index.ts",
+    "build": "tsup",
+    "start": "node --env-file-if-exists=../../.env dist/index.js",
+    "backup": "node --env-file-if-exists=../../.env dist/backup.js",
+    "restore-drill": "node --env-file-if-exists=../../.env dist/restore-drill.js",
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
+    "@hono/node-server": "^2.1.12",
+    "@little-chef/shared": "workspace:*",
+    "better-sqlite3": "^13.2.0",
+    "cheerio": "^1.2.0",
+    "hono": "^5.0.3",
+    "jose": "^6.3.1",
+    "sharp": "^0.35.6",
+    "web-push": "^4.0.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^26.6.12",
+    "@types/web-push": "^3.6.4",
+    "tsup": "^9.0.0",
+    "tsx": "^4.23.16",
+    "typescript": "5.9.3",
+    "vitest": "^5.1.2"
+  }
+}
