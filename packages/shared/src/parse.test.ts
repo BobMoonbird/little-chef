@@ -66,3 +66,15 @@ describe("units", () => {
   it("converts to US", () => expect(toUS(240, "ml")).toEqual({ quantity: 1, unit: "cup" }));
   it("rolls to kg", () => expect(toMetric(3, null, "lb")).toMatchObject({ quantity: 1.36, unit: "kg" }));
 });
+
+import { parseAmount } from "./parse";
+describe("parseAmount", () => {
+  it("reads typed amounts", () => {
+    expect(parseAmount("200 g")).toMatchObject({ quantity: 200, unit: "g", ok: true });
+    expect(parseAmount("1-2")).toMatchObject({ quantity: 1, quantityMax: 2, unit: null });
+    expect(parseAmount("½ tsp")).toMatchObject({ quantity: 0.5, unit: "tsp" });
+    expect(parseAmount("1 cup", "flour")).toMatchObject({ quantity: 125, unit: "g" });
+    expect(parseAmount("pinch")).toMatchObject({ quantity: null, unit: "pinch", ok: true });
+    expect(parseAmount("lots of it")).toMatchObject({ ok: false });
+  });
+});

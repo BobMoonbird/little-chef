@@ -154,3 +154,22 @@ export function formatShort(sec: number): string {
   if (!h) return sec % 60 && sec < 600 ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")} min` : `${m} min`;
   return m ? `${h} h ${m} min` : `${h} h`;
 }
+
+/**
+ * Parse an amount typed in the review or edit form ("200 g", "1-2", "½ tsp", "1 cup")
+ * into the stored metric form. Empty text clears the amount.
+ */
+export function parseAmount(text: string, ingredientName = ""): { quantity: number | null; quantityMax: number | null; unit: string | null; ok: boolean } {
+  const t = text.trim();
+  if (!t) return { quantity: null, quantityMax: null, unit: null, ok: true };
+  const m = t.match(LINE);
+  if (!m?.groups || (m.groups.rest ?? "").trim()) {
+    // A bare unit-less word such as "pinch" is fine as a unit with no number.
+    if (/^[a-z]{1,12}$/i.test(t)) return { quantity: null, quantityMax: null, unit: t.toLowerCase(), ok: true };
+    return { quantity: null, quantityMax: null, unit: null, ok: false };
+  }
+  const q = parseNumber(m.groups.q!);
+  const qm = m.groups.qm ? parseNumber(m.groups.qm) : null;
+  const metric = toMetric(q, qm, m.groups.u ?? null, ingredientName);
+  return { quantity: metric.quantity, quantityMax: metric.quantityMax, unit: metric.unit, ok: true };
+}
