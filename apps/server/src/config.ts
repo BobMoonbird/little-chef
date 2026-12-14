@@ -40,7 +40,7 @@ export const config = {
 
   push: {
     /** Contact for the push service, required by the Web Push protocol. */
-    subject: env("VAPID_SUBJECT", "mailto:admin@little-chef.com"),
+    subject: env("VAPID_SUBJECT", "mailto:admin@little-cheff.com"),
   },
 
   backup: {
