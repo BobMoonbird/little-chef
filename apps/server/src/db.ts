@@ -120,6 +120,21 @@ CREATE TABLE ai_usage (
 );
 `,
   },
+  {
+    id: 2,
+    name: "pantry, shopping list, week plan",
+    sql: `
+-- Each row holds one item as JSON in the shape of packages/shared/src/kitchen.ts.
+-- The same reducer runs on the phone and here, so rows are written whole.
+CREATE TABLE pantry_items (key TEXT PRIMARY KEY, json TEXT NOT NULL);
+CREATE TABLE shop_items (id TEXT PRIMARY KEY, json TEXT NOT NULL);
+CREATE TABLE week_plan (recipe_id TEXT PRIMARY KEY, json TEXT NOT NULL);
+-- settings and tombstones
+CREATE TABLE kitchen_meta (key TEXT PRIMARY KEY, json TEXT NOT NULL);
+-- Ops already applied, so a retried sync is not applied twice.
+CREATE TABLE applied_ops (op_id TEXT PRIMARY KEY, at INTEGER NOT NULL);
+`,
+  },
 ];
 
 export function openDb(file: string): DB {

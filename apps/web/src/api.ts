@@ -1,4 +1,4 @@
-import type { Draft, ImportJob, Recipe, RecipeBody, TimerInput, VersionSummary } from "@little-chef/shared";
+import type { Draft, ImportJob, Op, Recipe, RecipeBody, SyncResponse, TimerInput, VersionSummary } from "@little-chef/shared";
 
 export class ApiError extends Error {
   constructor(message: string, readonly status: number) {
@@ -62,6 +62,9 @@ export const api = {
   saveImport: (id: string, draft: Draft) => req<Recipe>("POST", `/api/imports/${id}/save`, { draft }),
   retryImport: (id: string) => req<ImportJob>("POST", `/api/imports/${id}/retry`),
   discardImport: (id: string) => req<{ ok: true }>("DELETE", `/api/imports/${id}`),
+
+  kitchen: () => req<SyncResponse>("GET", "/api/kitchen"),
+  kitchenSync: (ops: Op[]) => req<SyncResponse>("POST", "/api/kitchen/sync", { ops }),
 
   pushKey: () => req<{ key: string }>("GET", "/api/push/key"),
   subscribe: (sub: PushSubscriptionJSON) => req<{ ok: true }>("POST", "/api/push/subscribe", sub),

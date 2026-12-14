@@ -4,7 +4,7 @@ A personal cooking app for one cook: a recipe vault with a consistent format, co
 
 It is a PWA installed on the iPhone, served from a Mac mini at home through Cloudflare Tunnel, with Cloudflare Access (Google sign-in) in front.
 
-## What works now (phases 0 and 1)
+## What works now (phases 0 to 2)
 
 - **Add a recipe** from 1 to 6 screenshots (Claude reads them as one recipe), from a link (the page's schema.org recipe data, with Claude as fallback), or by typing it in.
 - **Review before saving**: every field editable, converted amounts and unclear lines highlighted, the source screenshots or link shown above. Nothing enters the vault unreviewed. Duplicates are flagged.
@@ -12,9 +12,12 @@ It is a PWA installed on the iPhone, served from a Mac mini at home through Clou
 - **Cook mode**: large type, screen kept awake, tap to finish steps, several named timers at once (adjust, +1 min, pause, remember a time for next time), timers that ring on the lock screen through Web Push, a free timer button.
 - **Versions**: every edit is a new version with a one-line changelog; restore any version. The original source never changes.
 - **Offline**: the whole vault is mirrored on the phone, so recipes, cook mode and timers work without signal.
+- **Pantry** (phase 2): keepers only (dry goods, spices and sauces, freezer, long-life fridge items) at four levels: plenty, some, low, out. A first-fill screen lists the keepers from your recipes plus common staples. Staples that run low are offered for the list. Salt, water and the like are "always have".
+- **Shopping list and This week**: plan recipes with the Plan button; "Shop for these" merges what they need across recipes, scales amounts, and adds what the pantry lacks. Items are grouped by store section in an order you set; a section you pick for an item is remembered. Recipe pages show what's missing; Recipes has "This week" and "Cookable now" filters. After a cook, "Used anything up?" updates levels and fills the list.
+- **Groceries** at `/shop`: the list as its own Home Screen app with its own icon. Opens straight to the list, works offline, keeps ticks on the phone until it syncs. Ticking restocks the pantry (and adds a new keeper to it).
 - **Operations**: launchd services, nightly SQLite snapshot plus photos into iCloud Drive (7 days), monthly restore drill, `/health`.
 
-Pantry, Chef and Journal tabs are placeholders until their phases.
+Chef and Journal tabs are placeholders until their phases.
 
 ## Layout
 

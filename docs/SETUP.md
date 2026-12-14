@@ -122,6 +122,8 @@ Both should end with `done` and `passed`. If macOS says Node can't access iCloud
 2. **Share > Add to Home Screen > Add**. Open Cheff Guy from the Home Screen from now on.
 3. In cook mode, start a timer and tap **Tap to ring on the lock screen too**, then **Allow**. Lock the phone and check that the timer rings.
 
+4. **Groceries**, the shopping list as its own app: open `https://little-cheff.com/shop` in Safari, sign in, then **Share > Add to Home Screen > Add**. iOS keeps each Home Screen app's sign-in and storage apart, so Groceries asks for Google sign-in once on its own. Open it once with signal; after that it opens and takes ticks with no signal and sends them when the phone is back online.
+
 Checks for phase 0 done: the app installs from Safari through the Google sign-in, the screen stays on in cook mode, timers ring on the lock screen, and the restore drill passes.
 
 ## Updating later

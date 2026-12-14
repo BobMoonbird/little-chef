@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import type { Recipe } from "@little-chef/shared";
 import { useRecipes } from "../store";
+import { useKitchen } from "../kitchen";
+import { missingFor } from "@little-chef/shared";
 import { navigate } from "../router";
 import { Empty, Icon, Spinner, Thumb, openSheet } from "../ui";
 import { AddSheet } from "./Add";
@@ -30,6 +32,7 @@ function matches(r: Recipe, q: string): boolean {
 
 export function RecipeList() {
   const recipes = useRecipes();
+  const kitchen = useKitchen();
   const [q, setQ] = useState(sessionStorage.getItem("lc.q") ?? "");
   const [filter, setFilter] = useState(sessionStorage.getItem("lc.f") ?? "All");
 
@@ -46,13 +49,17 @@ export function RecipeList() {
   const shown = useMemo(() => {
     const list = (recipes ?? []).filter((r) => {
       if (q && !matches(r, q)) return false;
+      if (filter === "This week") return !!kitchen?.week[r.id];
+      if (filter === "Cookable now") return !!kitchen && missingFor(kitchen, r).length === 0;
       if (filter === "Quick") return (r.body.totalMin ?? r.body.activeMin ?? 999) <= 30;
       if (filter === "Favourites") return (r.rating ?? 0) >= 4;
       if (filter !== "All") return r.body.tags.includes(filter);
       return true;
     });
     return list.sort((a, b) => (b.lastCookedAt ?? b.createdAt).localeCompare(a.lastCookedAt ?? a.createdAt));
-  }, [recipes, q, filter]);
+  }, [recipes, q, filter, kitchen]);
+  const planned = kitchen ? Object.keys(kitchen.week).length : 0;
+  const hasPantry = !!kitchen && Object.keys(kitchen.pantry).length > 0;
 
   const setF = (f: string) => {
     setFilter(f);
@@ -83,8 +90,10 @@ export function RecipeList() {
         )}
       </label>
       <div className="chips">
-        {["All", "Quick", "Favourites", ...tags].map((f) => (
+        {["All", ...(planned || filter === "This week" ? ["This week"] : []), ...(hasPantry ? ["Cookable now"] : []), "Quick", "Favourites", ...tags].map((f) => (
           <button key={f} className={`chip ${filter === f ? "on" : ""}`} onClick={() => setF(f)}>
+            {f === "This week" && <Icon name="event_available" />}
+            {f === "Cookable now" && <Icon name="restaurant" />}
             {f === "Quick" && <Icon name="schedule" />}
             {f === "Favourites" && <Icon name="star" />}
             {f.charAt(0).toUpperCase() + f.slice(1)}
