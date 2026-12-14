@@ -11,7 +11,7 @@ precacheAndRoute(self.__WB_MANIFEST);
 cleanupOutdatedCaches();
 // Groceries (/shop) is its own page so it opens straight to the list, offline too.
 registerRoute(new NavigationRoute(createHandlerBoundToURL("/shop.html"), { allowlist: [/^\/shop(\/|$)/] }));
-registerRoute(new NavigationRoute(createHandlerBoundToURL("/index.html"), { denylist: [/^\/api\//, /^\/media\//, /^\/health/, /^\/cdn-cgi\//, /^\/shop(\/|$)/] }));
+registerRoute(new NavigationRoute(createHandlerBoundToURL("/index.html"), { denylist: [/^\/api\//, /^\/media\//, /^\/health/, /^\/cdn-cgi\//, /^\/signin/, /^\/shop(\/|$)/] }));
 
 // Recipe photos never change once saved.
 registerRoute(

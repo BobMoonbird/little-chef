@@ -70,6 +70,15 @@ export function createApp(db: DB, config: Config) {
 
   app.use("*", cloudflareAccess());
 
+  // The service worker answers page loads from its cache, so a page reload never
+  // reaches Cloudflare Access to renew an expired sign-in. The app sends you
+  // here instead: the service worker lets it through, Access signs you in on the
+  // way, and this sends you back where you were.
+  app.get("/signin", (c) => {
+    const to = c.req.query("to") ?? "/";
+    return c.redirect(/^\/(?!\/)/.test(to) ? to : "/");
+  });
+
   app.get("/health", async (c) => c.json(await health(db, config)));
   app.get("/api/health", async (c) => c.json(await health(db, config)));
 

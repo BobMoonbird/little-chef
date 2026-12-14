@@ -73,4 +73,7 @@ export const api = {
   health: () => req<{ ok: boolean; backupStale: boolean; lastBackup: string | null; claudeConfigured: boolean }>("GET", "/api/health"),
 };
 
+/** Sign in again through Cloudflare Access, then come back to this screen. */
+export const signIn = () => location.assign(`/signin?to=${encodeURIComponent(location.pathname)}`);
+
 export const media = (id: string, thumb = false) => `/media/${id}${thumb ? "/thumb" : ""}`;

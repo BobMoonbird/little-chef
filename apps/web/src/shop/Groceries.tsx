@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { signIn } from "../api";
 import { act, syncKitchen, useKitchen, useSyncStatus } from "../kitchen";
 import { Icon, Overlays, Spinner } from "../ui";
 import { AddToList, ShoppingList } from "../screens/ShoppingList";
@@ -36,7 +37,7 @@ export function Groceries() {
           </button>
         </div>
         {st.authExpired ? (
-          <button className="status off" style={{ width: "calc(100% - 32px)" }} onClick={() => location.reload()}>
+          <button className="status off" style={{ width: "calc(100% - 32px)" }} onClick={signIn}>
             <Icon name="lock" />
             Sign in again to sync. Ticks are kept on this phone.
           </button>
