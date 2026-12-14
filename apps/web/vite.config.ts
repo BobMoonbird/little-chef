@@ -38,10 +38,23 @@ export default defineConfig({
         ],
       },
     }),
+    {
+      // The PWA plugin links the app's manifest into every page; Groceries has its own.
+      name: "groceries-manifest",
+      enforce: "post",
+      transformIndexHtml: {
+        order: "post",
+        handler: (html, ctx) => (ctx.filename.endsWith("shop.html") ? html.replace(/<link rel="manifest" href="\/manifest\.webmanifest"[^>]*>/, "") : html),
+      },
+    },
   ],
   server: {
     port: 5173,
     proxy: { "/api": "http://127.0.0.1:8787", "/media": "http://127.0.0.1:8787", "/health": "http://127.0.0.1:8787" },
   },
-  build: { target: "es2022" },
+  build: {
+    target: "es2022",
+    // Two pages: the app, and Groceries at /shop with its own manifest.
+    rollupOptions: { input: { main: "index.html", shop: "shop.html" } },
+  },
 });

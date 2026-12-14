@@ -202,3 +202,56 @@ textarea { width: 100%; border: 0; background: var(--s1); border-radius: 12px; p
 
 .cook-on { background: var(--bg); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* ---- pantry, shopping list, Groceries ---------------------------------- */
+.seg { display: flex; background: var(--s1); border-radius: 22px; padding: 4px; margin: 0 16px 12px; }
+.seg button { flex: 1; height: 38px; border-radius: 18px; font-weight: 600; font-size: 14px; color: var(--mut); }
+.seg .on { background: var(--bg); color: var(--ink); box-shadow: 0 1px 3px rgb(0 0 0 / 0.1); }
+.kgrp { padding: 14px 16px 2px; font-size: 14px; font-weight: 600; color: var(--mut); display: flex; align-items: center; gap: 8px; }
+.pi { display: flex; align-items: center; gap: 12px; padding: 12px 16px; width: 100%; text-align: left; border-bottom: 1px solid var(--line); min-height: 52px; }
+.pi b { font-weight: 500; flex: 1; }
+.pi .ms { color: var(--mut); font-size: 20px; }
+.lvl { font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 10px; background: var(--s2); color: var(--mut); flex: none; }
+.lvl.low, .lvl.out { background: var(--rosec); color: var(--rose); }
+.lvl.plenty { background: var(--okc); color: var(--ok); }
+.lvl.none { background: none; border: 1px dashed var(--line); }
+.lvls { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 0 16px; }
+.lvls button { height: 44px; border-radius: 12px; border: 1px solid var(--line); font-weight: 600; font-size: 14px; }
+.lvls .on { background: var(--lav); border-color: var(--lav); color: var(--onlav); }
+.lvls .on.r { background: var(--rosec); border-color: var(--rosec); color: var(--rose); }
+.ck { width: 24px; height: 24px; border-radius: 6px; border: 2px solid var(--mut); display: grid; place-items: center; flex: none; color: var(--onvio); }
+.ck .ms { font-size: 18px; }
+.ck.on { background: var(--vio); border-color: var(--vio); }
+.gi { display: flex; align-items: center; gap: 14px; padding: 12px 8px 12px 16px; width: 100%; text-align: left; border-bottom: 1px solid var(--line); min-height: 56px; }
+.gi .body { flex: 1; text-align: left; }
+.gi b { font-weight: 500; font-size: 17px; display: block; line-height: 1.3; }
+.gi small { color: var(--mut); font-size: 13px; display: block; }
+.gi.ticked b { text-decoration: line-through; color: var(--mut); }
+.gi .ib { width: 40px; height: 40px; color: var(--mut); }
+.compose { position: sticky; bottom: 0; background: var(--bg); padding: 8px 12px 12px; display: flex; gap: 8px; align-items: center; z-index: 3; }
+.compose input { flex: 1; height: 48px; border-radius: 24px; border: 0; background: var(--s1); padding: 0 18px; font-size: 16px; outline: none; }
+.send { width: 48px; height: 48px; border-radius: 24px; background: var(--vio); color: var(--onvio); display: grid; place-items: center; flex: none; }
+.miss { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: var(--rose); background: var(--rosec); border-radius: 8px; padding: 2px 8px; }
+.miss.ok { color: var(--ok); background: var(--okc); }
+.wk { margin: 0 16px 12px; padding: 12px 14px; }
+.wk .chip { height: 32px; padding: 0 6px 0 12px; }
+.wk .chip .ms { font-size: 18px; }
+.secrow { display: flex; align-items: center; gap: 4px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.secrow span { flex: 1; font-weight: 500; }
+.toggle { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 0; text-align: left; border-bottom: 1px solid var(--line); }
+.toggle b { flex: 1; font-weight: 500; }
+.sw { width: 44px; height: 26px; border-radius: 13px; background: var(--s3); position: relative; flex: none; transition: background 0.15s; }
+.sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 10px; background: #fff; transition: transform 0.15s; box-shadow: 0 1px 2px rgb(0 0 0 / 0.2); }
+.sw.on { background: var(--vio); }
+.sw.on::after { transform: translateX(18px); }
+.lowtag { color: var(--rose); font-weight: 600; }
+
+/* Groceries app */
+.gtop { position: sticky; top: 0; z-index: 5; background: var(--bg); display: flex; align-items: center; gap: 4px; padding: 8px 8px 4px 16px; min-height: 60px; }
+.gtop h1 { margin: 0; font-size: 26px; font-weight: 700; flex: 1; }
+.status { display: flex; align-items: center; gap: 8px; margin: 0 16px 4px; padding: 6px 12px; border-radius: 12px; font-size: 13px; font-weight: 600; color: var(--mut); }
+.status .ms { font-size: 18px; }
+.status.off { background: var(--warn); color: var(--ink); }
+.groc .gi { min-height: 64px; }
+.groc .gi b { font-size: 19px; }
+.groc .ck { width: 28px; height: 28px; border-radius: 8px; }
