@@ -13,6 +13,8 @@ The result: `https://little-chef.com` opens Cheff Guy on the iPhone after a Goog
 5. Install the tools in Terminal:
 
    ```sh
+   # Apple's compilers: the database package builds a small native part on install
+   xcode-select --install
    # Homebrew, if you don't have it: https://brew.sh
    brew install node@22 pnpm git cloudflared
    brew link --overwrite node@22
@@ -25,10 +27,13 @@ The result: `https://little-chef.com` opens Cheff Guy on the iPhone after a Goog
 mkdir -p ~/LittleChef && cd ~/LittleChef
 git clone https://github.com/BobMoonbird/little-chef.git app
 cd app
+git checkout phase-0-1   # only until PR 1 is merged; after that, stay on main
 pnpm install
 pnpm test
 pnpm build
 ```
+
+If `pnpm install` stops with a `node-gyp` or `gyp` error, check that `xcode-select -p` prints a path (run `xcode-select --install` if not), then run `pnpm install` again. The repo ships its own copy of node-gyp, so no global install is needed.
 
 GitHub will ask you to sign in, since the repo is private. The simplest way is `brew install gh && gh auth login`, then run the clone again.
 
