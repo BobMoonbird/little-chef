@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { formatClock } from "@little-chef/shared";
-import { api, onAuthChange } from "./api";
+import { api, onAuthChange, signIn } from "./api";
 import { syncRecipes } from "./store";
 import { match, navigate, usePath } from "./router";
 import { Icon, Overlays } from "./ui";
@@ -85,7 +85,7 @@ export function App() {
     <div id="app">
       <main id="main" ref={main}>
         {expired && (
-          <button className="banner r" style={{ width: "calc(100% - 32px)", marginTop: 8, textAlign: "left" }} onClick={() => location.reload()}>
+          <button className="banner r" style={{ width: "calc(100% - 32px)", marginTop: 8, textAlign: "left" }} onClick={signIn}>
             <Icon name="lock" />
             <span className="grow">Sign-in expired. Tap to sign in again; your recipes still work offline.</span>
           </button>
