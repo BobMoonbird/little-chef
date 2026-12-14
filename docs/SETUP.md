@@ -1,8 +1,8 @@
 # Setting up Cheff Guy on the Mac mini
 
-About an hour, once. You need: the Mac mini, your Cloudflare account with `little-chef.com`, a Google account, a Claude API key and the iPhone.
+About an hour, once. You need: the Mac mini, your Cloudflare account with `little-cheff.com`, a Google account, a Claude API key and the iPhone.
 
-The result: `https://little-chef.com` opens Cheff Guy on the iPhone after a Google sign-in, the Mac mini accepts no incoming connections, and a snapshot lands in iCloud Drive every night.
+The result: `https://little-cheff.com` opens Cheff Guy on the iPhone after a Google sign-in, the Mac mini accepts no incoming connections, and a snapshot lands in iCloud Drive every night.
 
 ## 1. Prepare the Mac mini
 
@@ -63,14 +63,14 @@ Your domain must be active in Cloudflare (it shows under **Websites** with statu
 
 1. In Cloudflare: **Networking > Tunnels > Create a tunnel**, name it `little-chef-mac-mini`, **Create Tunnel**.
 2. Choose **macOS** and run the install command it shows in Terminal on the Mac mini. It installs `cloudflared` as a service that starts at boot. Wait until the tunnel shows *Connected*, then **Continue**.
-3. Open the tunnel, **Routes > Add route > Published application**: leave the subdomain empty, domain `little-chef.com`, Service URL `http://localhost:8787`, **Add route**.
+3. Open the tunnel, **Routes > Add route > Published application**: leave the subdomain empty, domain `little-cheff.com`, Service URL `http://localhost:8787`, **Add route**.
 
 From now on the site is on the internet, so do 4c straight away. (The app also refuses any request Cloudflare did not sign, so nothing leaks in between.)
 
 ### 4c. Allow only you
 
 1. **Zero Trust > Access controls > Applications > Create new application > Self-hosted and private**.
-2. Name `Cheff Guy`. **Add public hostname**: domain `little-chef.com`, no subdomain, no path.
+2. Name `Cheff Guy`. **Add public hostname**: domain `little-cheff.com`, no subdomain, no path.
 3. **Access policies**: create a policy named `Only me`, action **Allow**, rule **Emails** = your Google address.
 4. Identity providers: only **Google**, and turn on **Apply instant authentication**.
 5. **Session Duration**: 1 month.
@@ -118,7 +118,7 @@ Both should end with `done` and `passed`. If macOS says Node can't access iCloud
 
 ## 7. On the iPhone
 
-1. Open `https://little-chef.com` in **Safari** and sign in with Google.
+1. Open `https://little-cheff.com` in **Safari** and sign in with Google.
 2. **Share > Add to Home Screen > Add**. Open Cheff Guy from the Home Screen from now on.
 3. In cook mode, start a timer and tap **Tap to ring on the lock screen too**, then **Allow**. Lock the phone and check that the timer rings.
 
