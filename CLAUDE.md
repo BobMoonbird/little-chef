@@ -8,3 +8,5 @@
 - Icons: add the name to `apps/web/src/icons.ts` before using it; the font is subset to that list.
 - UI follows Material 3 in the Lavender mist palette (`apps/web/src/styles.css`). Keep screens self-evident with as little explanatory text as possible.
 - Single user. Every request must pass the Cloudflare Access JWT check in `apps/server/src/auth.ts`.
+- Pantry, shopping list and week plan: one `KitchenState` changed only through `Op`s, reduced by `applyOps` in `packages/shared/src/kitchen.ts` on both the phone and the server (`apps/server/src/kitchen.ts`). The phone keeps the last server state plus an outbox (`apps/web/src/kitchen.ts`); add new behaviour as an op, never as a separate endpoint. Ingredient matching, store sections and keepers are the deterministic catalogue in `packages/shared/src/catalog.ts`.
+- Groceries is a second page (`shop.html`, `src/shop/`) with its own manifest (`public/shop.webmanifest`); the service worker serves it for `/shop`.

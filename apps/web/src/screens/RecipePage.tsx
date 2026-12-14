@@ -1,10 +1,12 @@
 import { useState } from "react";
 import type { Ingredient, Recipe } from "@little-chef/shared";
-import { cToF, formatAmount, formatShort, toUS } from "@little-chef/shared";
+import { cToF, formatAmount, formatShort, missingFor, toUS } from "@little-chef/shared";
 import { api } from "../api";
 import { putRecipe, removeRecipe, useRecipe } from "../store";
 import { back, navigate } from "../router";
 import { Empty, Icon, Spinner, Thumb, TopBar, closeSheet, openSheet, toast, viewImages } from "../ui";
+import { act, useKitchen } from "../kitchen";
+import { ShopForSheet } from "./Pantry";
 
 /** Servings chosen on the recipe page carry into cook mode. */
 const servingsKey = (id: string) => `lc.serv.${id}`;
@@ -131,7 +133,9 @@ export function RecipePage({ id }: { id: string }) {
             <Icon name="skillet" />
             Cook
           </button>
+          <PlanButton r={r} servings={servings} />
         </div>
+        <MissingLine r={r} servings={servings} />
       </div>
       <div className="jump">
         <button className="chip" onClick={() => jump("ing")}>
@@ -324,5 +328,50 @@ function MoreSheet({ r }: { r: Recipe }) {
         </span>
       </button>
     </>
+  );
+}
+
+/** Add the recipe to this week's plan, at the servings shown. */
+function PlanButton({ r, servings }: { r: Recipe; servings: number | null }) {
+  const k = useKitchen();
+  const planned = !!k?.week[r.id];
+  return (
+    <button
+      className={`btn ${planned ? "t" : "o"}`}
+      aria-pressed={planned}
+      onClick={() => {
+        if (planned) void act({ t: "week.del", recipeId: r.id });
+        else {
+          void act({ t: "week.add", recipeId: r.id, servings: servings ?? r.body.servings ?? 2 });
+          toast("Added to this week", "Shopping", () => navigate("/pantry/list"));
+        }
+      }}
+    >
+      <Icon name={planned ? "event_available" : "calendar_add_on"} />
+      {planned ? "This week" : "Plan"}
+    </button>
+  );
+}
+
+/** What this recipe lacks, from the pantry; one tap to put it on the list. */
+function MissingLine({ r, servings }: { r: Recipe; servings: number | null }) {
+  const k = useKitchen();
+  if (!k || (!k.settings.setupDone && !Object.keys(k.pantry).length)) return null;
+  const missing = missingFor(k, r).filter((n) => !n.onList);
+  if (!missing.length) return null;
+  return (
+    <button
+      className="row sm"
+      style={{ marginBottom: 12, textAlign: "left", width: "100%" }}
+      onClick={() => openSheet(<ShopForSheet plans={[{ recipe: r, servings: servings ?? r.body.servings ?? 1 }]} />)}
+    >
+      <span className="miss">
+        <Icon name="add_shopping_cart" />
+        {missing.length} to buy
+      </span>
+      <span className="mut grow" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        {missing.map((n) => n.name).join(", ")}
+      </span>
+    </button>
   );
 }
