@@ -252,6 +252,8 @@ textarea { width: 100%; border: 0; background: var(--s1); border-radius: 12px; p
 .status { display: flex; align-items: center; gap: 8px; margin: 0 16px 4px; padding: 6px 12px; border-radius: 12px; font-size: 13px; font-weight: 600; color: var(--mut); }
 .status .ms { font-size: 18px; }
 .status.off { background: var(--warn); color: var(--ink); }
-.groc .gi { min-height: 64px; }
+.groc .gi { min-height: 56px; border-bottom: 0; }
+.ib.on { background: var(--lav); color: var(--onlav); }
+.ib.on .ms { font-variation-settings: "FILL" 1; }
 .groc .gi b { font-size: 19px; }
 .groc .ck { width: 28px; height: 28px; border-radius: 8px; }

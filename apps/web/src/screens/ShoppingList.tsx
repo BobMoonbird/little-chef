@@ -5,11 +5,21 @@ import { Icon, closeSheet, openSheet, toast } from "../ui";
 
 const detail = (i: ShopItem) => [i.amount, i.from.filter((f) => f !== "Typed in").join(", ")].filter(Boolean).join(" · ");
 
+/** Where an item came from that is a status, not a recipe. Groceries leaves these out. */
+const STATUS_TAGS = new Set(["Typed in", "Running low", "Ran out", "From pantry"]);
+/** Amount and the recipes an item is for, as Groceries shows it when details are on. */
+const recipeDetail = (i: ShopItem) => [i.amount, i.from.filter((f) => !STATUS_TAGS.has(f)).join(", ")].filter(Boolean).join(" · ");
+
 /** Open items grouped by store section in walking order. */
 export function groupBySection(s: KitchenState, items: ShopItem[]): Array<[Section, ShopItem[]]> {
   return s.settings.sectionOrder
     .map((sec): [Section, ShopItem[]] => [sec, items.filter((i) => i.section === sec).sort((a, b) => a.createdAt - b.createdAt)])
     .filter(([, list]) => list.length > 0);
+}
+
+/** Open items as one flat list, still in store walking order. */
+export function inWalkingOrder(s: KitchenState, items: ShopItem[]): ShopItem[] {
+  return groupBySection(s, items).flatMap(([, list]) => list);
 }
 
 export const tick = (i: ShopItem, done: boolean) => act({ t: "shop.tick", id: i.id, done });
@@ -18,7 +28,7 @@ export const tick = (i: ShopItem, done: boolean) => act({ t: "shop.tick", id: i.
  * The shopping list, as both apps show it. In Groceries a tap anywhere on a row
  * ticks it; in the main app the box ticks and the name opens the item.
  */
-export function ShoppingList({ s, big }: { s: KitchenState; big?: boolean }) {
+export function ShoppingList({ s, big, details }: { s: KitchenState; big?: boolean; details?: boolean }) {
   const open = Object.values(s.shop).filter((i) => !i.done);
   const bought = Object.values(s.shop)
     .filter((i) => i.done)
@@ -27,19 +37,23 @@ export function ShoppingList({ s, big }: { s: KitchenState; big?: boolean }) {
 
   return (
     <div className={big ? "groc" : ""}>
-      {groupBySection(s, open).map(([sec, list]) => (
+      {big &&
+        inWalkingOrder(s, open).map((i) => {
+          const d = details ? recipeDetail(i) : "";
+          return (
+            <button key={i.id} className="gi" onClick={() => void tick(i, true)}>
+              <span className="ck" />
+              <span className="body">
+                <b>{i.name}</b>
+                {d && <small>{d}</small>}
+              </span>
+            </button>
+          );
+        })}
+      {!big && groupBySection(s, open).map(([sec, list]) => (
         <section key={sec}>
           <div className="kgrp">{SECTION_LABEL[sec]}</div>
-          {list.map((i) =>
-            big ? (
-              <button key={i.id} className="gi" onClick={() => void tick(i, true)}>
-                <span className="ck" />
-                <span className="body">
-                  <b>{i.name}</b>
-                  {detail(i) && <small>{detail(i)}</small>}
-                </span>
-              </button>
-            ) : (
+          {list.map((i) => (
               <div key={i.id} className="gi">
                 <button className="ck" aria-label={`Bought ${i.name}`} onClick={() => void tick(i, true)} />
                 <button className="body" onClick={() => openSheet(<ShopItemSheet s={s} item={i} />)}>
@@ -57,8 +71,7 @@ export function ShoppingList({ s, big }: { s: KitchenState; big?: boolean }) {
                   <Icon name="close" />
                 </button>
               </div>
-            ),
-          )}
+          ))}
         </section>
       ))}
       {!open.length && (
