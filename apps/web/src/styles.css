@@ -283,3 +283,15 @@ textarea { width: 100%; border: 0; background: var(--s1); border-radius: 12px; p
 .srcs .un .ms { color: var(--mut); }
 .compose textarea { flex: 1; min-height: 48px; max-height: 136px; field-sizing: content; resize: none; border-radius: 24px; padding: 12px 18px; line-height: 24px; }
 .minitimers.raised { bottom: calc(152px + env(safe-area-inset-bottom)); }
+.prop { margin-top: 10px; padding: 12px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); }
+.prop.off { opacity: 0.6; }
+.prop .head { margin-bottom: 8px; }
+.prop .head .ms { font-size: 20px; color: var(--vio); flex: none; }
+.chg { padding: 6px 0; font-size: 15px; line-height: 1.4; }
+.chg + .chg { border-top: 1px solid var(--line); }
+.chg del, .chg ins { display: block; text-decoration: none; padding: 2px 8px; border-radius: 8px; }
+.chg del { color: var(--mut); text-decoration: line-through; }
+.chg ins { background: var(--okc); color: var(--ok); font-weight: 500; }
+.prop .acts { justify-content: flex-end; margin-top: 10px; }
+.prop .done { margin-top: 8px; color: var(--ok); font-weight: 600; min-height: 32px; gap: 6px; }
+.prop .done .ms { font-size: 20px; }

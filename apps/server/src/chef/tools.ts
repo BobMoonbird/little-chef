@@ -1,16 +1,20 @@
 import { betaZodTool } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import { type Ingredient, LEVEL_LABEL, type Need, type Recipe, type RecipeBody, formatAmount, needsFor } from "@little-chef/shared";
+import { type ChefProposalDetail, LEVEL_LABEL, type Need, type Recipe, type RecipeBody, ingredientKey, needsFor, openShopItem } from "@little-chef/shared";
 import type { DB } from "../db";
 import { loadKitchen } from "../kitchen";
 import { getRecipe, listRecipes, listVersions, searchRecipes } from "../recipes";
+import { EditError, EditSchema, applyEdits, ingredientText } from "./edits";
 import { type Opened, recordRecipe } from "./sources";
 
+const CARD = "The card is under your answer. Nothing changes until the cook taps Save on it.";
+
 /**
- * Chef's read tools. They run without asking; nothing here writes. Changing
+ * Chef's tools. The read tools run without asking. The propose tools only put a
+ * card in front of the cook; none of them changes a recipe or the kitchen. Changing
  * this list or its wording changes the prompt of every saved chat, so keep it stable.
  */
-export function chefTools(db: DB, opened: Opened, onActivity: (text: string) => void) {
+export function chefTools(db: DB, opened: Opened, onActivity: (text: string) => void, propose: (detail: ChefProposalDetail, body?: RecipeBody) => void) {
   return [
     betaZodTool({
       name: "search_recipes",
@@ -54,6 +58,84 @@ export function chefTools(db: DB, opened: Opened, onActivity: (text: string) => 
         return kitchenText(db, recipe_ids);
       },
     }),
+    betaZodTool({
+      name: "propose_recipe_change",
+      description:
+        "Put a card under your answer with exact edits to one saved recipe. If the cook saves it, it becomes a new version and the old one stays. Open the current version first: edits use its line numbers. Put all edits to a recipe in one card, and update every step that mentions something you change.",
+      inputSchema: z.object({
+        recipe_id: z.string(),
+        summary: z.string().min(1).max(80).describe('What changes, in a few words, such as "Less pancetta, chill overnight".'),
+        edits: z.array(EditSchema).max(30),
+        servings: z.number().positive().optional().describe("Only if the number of servings changes."),
+      }),
+      run: ({ recipe_id, summary, edits, servings }) => {
+        const r = getRecipe(db, recipe_id);
+        if (!r) return `There is no saved recipe with id ${recipe_id}.`;
+        if (opened.recipes[recipe_id]?.version !== r.version.number) return `Open ${r.body.title} first: you have not read its current version, ${r.version.number}.`;
+        try {
+          const { body, changes } = applyEdits(r.body, edits, servings);
+          propose({ kind: "recipe", recipeId: r.id, title: r.body.title, summary, baseVersion: r.version.number, changes }, body);
+          onActivity("Writing the change");
+          return `${CARD} It shows:\n${changes.map((c) => `- ${c.before ?? "(new)"} -> ${c.after ?? "(removed)"}`).join("\n")}`;
+        } catch (err) {
+          if (err instanceof EditError) return `No card was made. ${err.message}`;
+          throw err;
+        }
+      },
+    }),
+    betaZodTool({
+      name: "propose_note",
+      description: "Put a card under your answer that pins a short lesson to one saved recipe, for the next time it is cooked.",
+      inputSchema: z.object({ recipe_id: z.string(), text: z.string().min(1).max(300) }),
+      run: ({ recipe_id, text }) => {
+        const r = getRecipe(db, recipe_id);
+        if (!r) return `There is no saved recipe with id ${recipe_id}.`;
+        propose({ kind: "note", recipeId: r.id, title: r.body.title, text: text.trim() });
+        return CARD;
+      },
+    }),
+    betaZodTool({
+      name: "propose_shopping",
+      description: "Put a card under your answer with items to add to the shopping list. Put all items in one card. Check the kitchen first when the items are for a recipe.",
+      inputSchema: z.object({
+        items: z
+          .array(
+            z.object({
+              name: z.string().min(1).describe('What to buy, such as "Leeks".'),
+              amount: z.string().optional().describe('Metric amount or count, such as "500 g" or "3".'),
+              recipe_id: z.string().optional().describe("The saved recipe it is for, if any."),
+            }),
+          )
+          .min(1)
+          .max(40),
+      }),
+      run: ({ items }) => {
+        const s = loadKitchen(db);
+        const listed = items.filter((i) => openShopItem(s, ingredientKey(i.name)));
+        const fresh = items.filter((i) => !listed.includes(i));
+        const already = listed.length ? ` Already on the list, so left out: ${listed.map((i) => i.name).join(", ")}.` : "";
+        if (!fresh.length) return `No card was made.${already}`;
+        propose({
+          kind: "shopping",
+          items: fresh.map((i) => ({ name: i.name.trim(), amount: i.amount?.trim() || null, for: (i.recipe_id && getRecipe(db, i.recipe_id)?.body.title) || null })),
+        });
+        return CARD + already;
+      },
+    }),
+    betaZodTool({
+      name: "propose_week",
+      description: "Put a card under your answer that adds saved recipes to This week, the plan the shopping list is built from.",
+      inputSchema: z.object({
+        recipes: z.array(z.object({ recipe_id: z.string(), servings: z.number().positive().optional().describe("Leave out to use the recipe's own.") })).min(1).max(14),
+      }),
+      run: ({ recipes }) => {
+        const found = recipes.map((x) => ({ x, r: getRecipe(db, x.recipe_id) }));
+        const unknown = found.filter((f) => !f.r).map((f) => f.x.recipe_id);
+        if (unknown.length) return `No card was made. There is no saved recipe with id ${unknown.join(", ")}.`;
+        propose({ kind: "week", recipes: found.map(({ x, r }) => ({ recipeId: r!.id, title: r!.body.title, servings: x.servings ?? r!.body.servings ?? 2 })) });
+        return CARD;
+      },
+    }),
   ];
 }
 
@@ -71,19 +153,14 @@ function summary(r: Recipe): string {
   ])}`;
 }
 
-function ingredientLine(i: Ingredient): string {
-  const amount = formatAmount(i.quantity, i.quantityMax, i.unit);
-  return `- ${[amount, i.name].filter(Boolean).join(" ")}${i.prep ? `, ${i.prep}` : ""}${i.optional ? " (optional)" : ""}`;
-}
-
 function bodyText(b: RecipeBody): string {
   const out: string[] = [facts([b.servings != null && `Serves ${b.servings}`, b.activeMin != null && `${b.activeMin} min active`, b.totalMin != null && `${b.totalMin} min total`, b.cuisine, ...b.tags])];
   out.push("", "Ingredients (metric):");
   let group: string | null = null;
-  for (const i of b.ingredients) {
+  for (const [n, i] of b.ingredients.entries()) {
     if (i.group && i.group !== group) out.push(`${i.group}:`);
     group = i.group;
-    out.push(ingredientLine(i));
+    out.push(`${n + 1}. ${ingredientText(i)}`);
   }
   out.push("", "Steps:");
   b.steps.forEach((s, n) => {

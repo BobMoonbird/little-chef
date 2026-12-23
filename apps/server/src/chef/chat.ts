@@ -6,6 +6,7 @@ import { type DB, newId, now } from "../db";
 import { log } from "../log";
 import { getRecipe } from "../recipes";
 import { CHEF_SYSTEM } from "./prompt";
+import { addProposal, decisionsSince, dropProposals, proposalsFor } from "./proposals";
 import { type Opened, nothingOpened, resolveSources, visibleSoFar } from "./sources";
 import { chefTools } from "./tools";
 
@@ -61,14 +62,16 @@ export function followAnswer(messageId: string, listener: (m: ChefMessage) => vo
 /** Answers cut off by a restart can't be resumed: say so instead of spinning forever. */
 export function failInterruptedAnswers(db: DB): void {
   db.prepare("UPDATE chef_messages SET status = 'failed', error = 'The server restarted during this answer.' WHERE status = 'running'").run();
+  db.prepare("DELETE FROM chef_proposals WHERE message_id IN (SELECT id FROM chef_messages WHERE status = 'failed')").run();
 }
 
 // ---- reading ------------------------------------------------------------------
 
-function toMessage(r: MessageRow): ChefMessage {
+function toMessage(db: DB, r: MessageRow): ChefMessage {
   return (
     live.get(r.id)?.message ?? {
-      id: r.id, role: r.role, text: r.text, labels: JSON.parse(r.labels_json) as ChefLabel[], status: r.status, activity: null, error: r.error, createdAt: r.created_at,
+      id: r.id, role: r.role, text: r.text, labels: JSON.parse(r.labels_json) as ChefLabel[],
+      proposals: r.role === "assistant" && r.status === "done" ? proposalsFor(db, r.id) : [], status: r.status, activity: null, error: r.error, createdAt: r.created_at,
     }
   );
 }
@@ -89,7 +92,7 @@ const chatRow = (db: DB, id: string) => db.prepare("SELECT * FROM chef_chats WHE
 export function getChat(db: DB, id: string): ChefChat | null {
   const c = chatRow(db, id);
   if (!c) return null;
-  const messages = messageRows(db, id).map(toMessage);
+  const messages = messageRows(db, id).map((m) => toMessage(db, m));
   return { id: c.id, title: c.title, recipeId: c.recipe_id, running: messages.some((m) => m.status === "running"), updatedAt: c.updated_at, messages };
 }
 
@@ -146,7 +149,7 @@ function addAnswer(db: DB, chatId: string): string {
   insertMessage(db, { id, chatId, role: "assistant", text: "", status: "running", api: [] });
   db.prepare("UPDATE chef_chats SET updated_at = ? WHERE id = ?").run(now(), chatId);
   live.set(id, {
-    message: { id, role: "assistant", text: "", labels: [], status: "running", activity: "Thinking", error: null, createdAt: now() },
+    message: { id, role: "assistant", text: "", labels: [], proposals: [], status: "running", activity: "Thinking", error: null, createdAt: now() },
     listeners: new Set(),
   });
   return id;
@@ -157,6 +160,9 @@ function appContext(db: DB, chat: ChatRow, first: boolean): string {
   const out = [`Date: ${new Date().toLocaleDateString("en-CA")}`];
   const page = first && chat.recipe_id ? getRecipe(db, chat.recipe_id) : null;
   if (page) out.push(`Asked from the recipe page of "${page.body.title}" (id ${page.id})`);
+  const rows = messageRows(db, chat.id);
+  const heard = rows.findLast((m, i) => m.role === "user" && rows[i + 1]?.status === "done");
+  if (heard) out.push(...decisionsSince(db, chat.id, heard.created_at));
   for (const [id, seen] of Object.entries((JSON.parse(chat.opened_json) as Partial<Opened>).recipes ?? {})) {
     const r = getRecipe(db, id);
     if (!r) out.push(`"${seen.title}" (id ${id}) has been archived since you opened it`);
@@ -213,13 +219,14 @@ async function answer(db: DB, chatId: string, answerId: string): Promise<void> {
     const res = await runClaude(db, answerId, history(messageRows(db, chatId), answerId), opened, update);
     const { text, labels, dropped } = resolveSources(res.raw, opened);
     if (dropped.length) log.warn("chef named sources it did not open", { answerId, dropped });
-    if (!text) throw new ChefError("Chef had no answer. Try asking again.");
+    const proposals = proposalsFor(db, answerId);
+    if (!text && !proposals.length) throw new ChefError("Chef had no answer. Try asking again.");
     api = res.api;
-    l.message = { ...l.message, text, labels, status, activity: null };
+    l.message = { ...l.message, text, labels, proposals, status, activity: null };
   } catch (err) {
     status = "failed";
     log.error("chef answer failed", { answerId, err: String(err) });
-    l.message = { ...l.message, text: "", labels: [], status, activity: null, error: explain(err) };
+    l.message = { ...l.message, text: "", labels: [], proposals: [], status, activity: null, error: explain(err) };
   }
 
   const m = l.message;
@@ -227,6 +234,7 @@ async function answer(db: DB, chatId: string, answerId: string): Promise<void> {
     db.transaction(() => {
       // Both updates do nothing if the chat was deleted meanwhile.
       db.prepare("UPDATE chef_messages SET text = ?, labels_json = ?, status = ?, error = ?, api_json = ? WHERE id = ?").run(m.text, JSON.stringify(m.labels), status, m.error, JSON.stringify(api), answerId);
+      if (status === "failed") dropProposals(db, answerId);
       // A failed exchange leaves the history, so what it read must not count as opened later.
       if (status === "done") db.prepare("UPDATE chef_chats SET opened_json = ?, updated_at = ? WHERE id = ?").run(JSON.stringify(opened), now(), chatId);
     })();
@@ -252,7 +260,7 @@ async function runClaude(db: DB, answerId: string, messages: ApiMessage[], opene
       output_config: { effort: "medium" },
       system: [{ type: "text", text: CHEF_SYSTEM, cache_control: { type: "ephemeral" } }],
       cache_control: { type: "ephemeral" },
-      tools: chefTools(db, opened, (activity) => update({ activity })),
+      tools: chefTools(db, opened, (activity) => update({ activity }), (detail, body) => addProposal(db, answerId, detail, body)),
       messages,
     },
     { signal: AbortSignal.timeout(MAX_ANSWER_MS) },

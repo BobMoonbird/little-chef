@@ -61,6 +61,7 @@ export function Versions({ id }: { id: string }) {
               <div className="row">
                 <b>v{v.number}</b>
                 {v.id === r?.version.id && <span className="vpill">Current</span>}
+                {v.createdFrom === "tweak" && <span className="sm mut">From Chef</span>}
                 <span className="grow" />
                 {v.id !== r?.version.id && (
                   <button className="btn x" onClick={() => restore(v)}>

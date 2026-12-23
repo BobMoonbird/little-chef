@@ -37,6 +37,7 @@ import {
 } from "./recipes";
 import { loadKitchen, syncKitchen } from "./kitchen";
 import { ask, deleteChat, followAnswer, getChat, listChats, retry } from "./chef/chat";
+import { saveProposal, skipProposal } from "./chef/proposals";
 import { deleteTimer, saveSubscription, upsertTimer, vapidPublicKey } from "./push";
 import { lastClaudeOk } from "./claude";
 import { lastBackup } from "./backup-lib";
@@ -171,6 +172,14 @@ export function createApp(db: DB, config: Config) {
   app.post("/api/chef/chats/:id/retry", (c) => {
     const r = retry(db, c.req.param("id"));
     return r ? c.json(r) : c.json({ error: "Nothing to try again." }, 409);
+  });
+  app.post("/api/chef/proposals/:id/save", (c) => {
+    const r = saveProposal(db, c.req.param("id"));
+    return r ? c.json(r) : c.json({ error: "Not found" }, 404);
+  });
+  app.post("/api/chef/proposals/:id/skip", (c) => {
+    const p = skipProposal(db, c.req.param("id"));
+    return p ? c.json({ proposal: p, recipe: null }) : c.json({ error: "Not found" }, 404);
   });
   app.get("/api/chef/answers/:id/stream", (c) => {
     const res = streamSSE(c, async (s) => {

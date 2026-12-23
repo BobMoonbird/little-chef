@@ -171,6 +171,23 @@ ALTER TABLE ai_usage ADD COLUMN cost_usd REAL;      -- list price; null for a mo
 ALTER TABLE ai_usage ADD COLUMN message_id TEXT;    -- the Chef answer this call was for
 `,
   },
+  {
+    id: 4,
+    name: "chef cards",
+    sql: `
+CREATE TABLE chef_proposals (
+  id TEXT PRIMARY KEY,
+  message_id TEXT NOT NULL REFERENCES chef_messages(id) ON DELETE CASCADE,
+  detail_json TEXT NOT NULL,         -- ChefProposalDetail
+  body_json TEXT,                    -- the new RecipeBody of a recipe change
+  status TEXT NOT NULL,              -- pending | saved | skipped | stale
+  saved_version INTEGER,
+  created_at TEXT NOT NULL,
+  decided_at TEXT
+);
+CREATE INDEX chef_proposals_message ON chef_proposals(message_id);
+`,
+  },
 ];
 
 export function openDb(file: string): DB {
