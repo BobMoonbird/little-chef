@@ -135,6 +135,42 @@ CREATE TABLE kitchen_meta (key TEXT PRIMARY KEY, json TEXT NOT NULL);
 CREATE TABLE applied_ops (op_id TEXT PRIMARY KEY, at INTEGER NOT NULL);
 `,
   },
+  {
+    id: 3,
+    name: "chef chats",
+    sql: `
+CREATE TABLE chef_chats (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  recipe_id TEXT REFERENCES recipes(id) ON DELETE SET NULL,  -- asked from this recipe
+  opened_json TEXT NOT NULL DEFAULT '{}',                    -- what Chef has read, see chef/sources.ts
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX chef_chats_updated ON chef_chats(updated_at);
+
+CREATE TABLE chef_messages (
+  seq INTEGER PRIMARY KEY AUTOINCREMENT,
+  id TEXT NOT NULL UNIQUE,
+  chat_id TEXT NOT NULL REFERENCES chef_chats(id) ON DELETE CASCADE,
+  role TEXT NOT NULL,                -- user | assistant
+  text TEXT NOT NULL,                -- as shown
+  labels_json TEXT NOT NULL DEFAULT '[]',
+  status TEXT NOT NULL,              -- running | done | failed
+  error TEXT,
+  -- The API messages behind this one, kept exactly as sent and received: later
+  -- questions must send them back unchanged.
+  api_json TEXT NOT NULL DEFAULT '[]',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX chef_messages_chat ON chef_messages(chat_id, seq);
+
+ALTER TABLE ai_usage ADD COLUMN cache_write_tokens INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE ai_usage ADD COLUMN web_searches INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE ai_usage ADD COLUMN cost_usd REAL;      -- list price; null for a model without a known price
+ALTER TABLE ai_usage ADD COLUMN message_id TEXT;    -- the Chef answer this call was for
+`,
+  },
 ];
 
 export function openDb(file: string): DB {

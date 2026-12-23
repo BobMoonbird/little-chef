@@ -13,6 +13,7 @@ import { Versions } from "./screens/Versions";
 import { EditScreen } from "./screens/Edit";
 import { LinkScreen, ManualScreen, ScreenshotsScreen } from "./screens/Add";
 import { ImportScreen } from "./screens/Imports";
+import { ChefChatScreen, ChefHome } from "./screens/Chef";
 import { Later } from "./screens/Later";
 import { PantryScreen } from "./screens/Pantry";
 import { PantrySetup } from "./screens/PantrySetup";
@@ -40,7 +41,9 @@ function route(path: string) {
   if (path === "/pantry") return { el: <PantryScreen seg="pantry" />, tab: "/pantry" };
   if (path === "/pantry/list") return { el: <PantryScreen seg="list" />, tab: "/pantry" };
   if (path === "/pantry/setup") return { el: <PantrySetup />, tab: null };
-  if (path === "/chef") return { el: <Later title="Chef" icon="chat_bubble" text="Chef, grounded in your own recipes and trusted sites, arrives after the pantry." />, tab: "/chef" };
+  if (path === "/chef") return { el: <ChefHome key="home" />, tab: "/chef" };
+  if ((m = match("/chef/r/:id", path))) return { el: <ChefHome key={m.id} recipeId={m.id!} />, tab: "/chef" };
+  if ((m = match("/chef/c/:id", path))) return { el: <ChefChatScreen key={m.id} id={m.id!} />, tab: "/chef" };
   if (path === "/journal") return { el: <Later title="Journal" icon="photo_camera" text="Your cook log with photo feedback arrives in a later phase." />, tab: "/journal" };
   return { el: <RecipeList />, tab: "/" };
 }
@@ -104,7 +107,7 @@ export function App() {
         )}
         {el}
       </main>
-      {!path.endsWith("/cook") && <MiniTimers withNav={!!tab} />}
+      {!path.endsWith("/cook") && <MiniTimers withNav={!!tab} raised={tab === "/chef"} />}
       {tab && (
         <nav className="nav" aria-label="Sections">
           {TABS.map(([to, label, icon]) => (
@@ -123,13 +126,13 @@ export function App() {
 }
 
 /** Running timers stay visible outside cook mode; tap to go back to the stove. */
-function MiniTimers({ withNav }: { withNav: boolean }) {
+function MiniTimers({ withNav, raised }: { withNav: boolean; raised: boolean }) {
   const timers = useTimers();
   const now = useNow(timers.length > 0);
   if (!timers.length) return null;
   const list = [...timers].sort((a, b) => left(a, now) - left(b, now)).slice(0, 2);
   return (
-    <div className={`minitimers ${withNav ? "" : "nonav"}`}>
+    <div className={`minitimers ${withNav ? "" : "nonav"} ${raised ? "raised" : ""}`}>
       {list.map((t) => (
         <button key={t.id} className={t.rang ? "rang" : ""} onClick={() => t.recipeId && navigate(`/r/${t.recipeId}/cook`)} aria-label={`${t.label} timer`}>
           <Icon name={t.rang ? "notifications_active" : "timer"} />

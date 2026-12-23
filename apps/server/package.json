@@ -9,6 +9,7 @@
     "start": "node --env-file-if-exists=../../.env dist/index.js",
     "backup": "node --env-file-if-exists=../../.env dist/backup.js",
     "restore-drill": "node --env-file-if-exists=../../.env dist/restore-drill.js",
+    "chef-check": "tsx --env-file-if-exists=../../.env src/chef/check.ts",
     "typecheck": "tsc -p .",
     "test": "vitest run"
   },

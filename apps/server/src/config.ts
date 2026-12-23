@@ -35,6 +35,8 @@ export const config = {
     /** Read by the SDK from ANTHROPIC_API_KEY. */
     configured: Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN),
     extractModel: env("EXTRACT_MODEL", "claude-opus-5-5"),
+    /** Needs the API account's standard 30-day retention. */
+    chefModel: env("CHEF_MODEL", "claude-opus-5-6"),
     smallModel: env("SMALL_MODEL", "claude-haiku-5-5"),
   },
 
