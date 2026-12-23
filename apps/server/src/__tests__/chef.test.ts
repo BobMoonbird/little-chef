@@ -2,12 +2,13 @@ import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import type { ChefChat, ChefMessage, Draft } from "@little-chef/shared";
+import type { ChefChat, ChefMessage, ChefProposal, Draft, Recipe } from "@little-chef/shared";
 import { ingredientKey } from "@little-chef/shared";
 import type { Hono } from "hono";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Config } from "../config";
 import type { DB } from "../db";
+import { applyEdits } from "../chef/edits";
 import { resolveSources, visibleSoFar } from "../chef/sources";
 import { type Reply, fakeClaude } from "./fake-claude";
 
@@ -197,5 +198,114 @@ describe("chef chat", () => {
     const result = JSON.stringify(claude.requests[1]!.messages.at(-1));
     expect(result).toContain("- Low: Canned tomatoes");
     expect(result).toMatch(/For Beef ragù: have none; low [^;]*omatoes; not in the pantry Beef chuck/);
+  });
+});
+
+describe("recipe edits", () => {
+  const body: Draft["body"] = {
+    ...draft.body,
+    steps: ["Brown the beef in batches.", "Simmer for 3 hours at 90 °C.", "Serve."].map((text, i) => ({ title: `Step ${i + 1}`, text, durationSec: null, timerLabel: null, temperatureC: null, critical: null, imageIds: i ? [] : ["img"] })),
+  };
+  it("counts every line in the recipe as it was, and reads amounts and times in code", () => {
+    const r = applyEdits(body, [
+      { part: "ingredient", action: "add", line: 1, text: "1 lb pancetta, diced" },
+      { part: "ingredient", action: "change", line: 2, text: "800 g canned tomatoes" },
+      { part: "step", action: "change", line: 1, text: "Brown the beef for 10 minutes." },
+      { part: "step", action: "add", line: 2, text: "Chill overnight, then lift off the fat.", title: "Chill" },
+      { part: "step", action: "remove", line: 3 },
+    ], 6);
+    expect(r.body.servings).toBe(6);
+    expect(r.body.ingredients.map((i) => [i.quantity, i.unit, i.name, i.prep])).toEqual([[500, "g", "beef chuck", "diced"], [455, "g", "pancetta", "diced"], [800, "g", "canned tomatoes", null]]);
+    expect(r.body.steps.map((s) => [s.title, s.durationSec])).toEqual([["Step 1", 600], ["Step 2", null], ["Chill", null]]);
+    expect(r.body.steps[0]!.imageIds).toEqual(["img"]);
+    expect(r.changes).toHaveLength(6);
+    expect(r.changes).toContainEqual({ before: "400 g canned tomatoes", after: "800 g canned tomatoes" });
+    expect(r.changes).toContainEqual({ before: "Step 3: Serve.", after: null });
+  });
+  it("refuses edits that don't fit the recipe", () => {
+    expect(() => applyEdits(body, [{ part: "step", action: "change", line: 9, text: "x" }])).toThrow("There is no step 9");
+    expect(() => applyEdits(body, [{ part: "ingredient", action: "change", line: 1 }])).toThrow("needs text");
+    expect(() => applyEdits(body, [{ part: "step", action: "remove", line: 1 }, { part: "step", action: "change", line: 1, text: "x" }])).toThrow("Two edits");
+    expect(() => applyEdits(body, [{ part: "ingredient", action: "change", line: 1, text: "500 g beef chuck, diced" }])).toThrow("change nothing");
+  });
+});
+
+describe("cards", () => {
+  type Decided = { proposal: ChefProposal; recipe: Recipe | null };
+  const decide = async (id: string, what: string) => (await (await post(`/api/chef/proposals/${id}/${what}`)).json()) as Decided;
+  const lastRequest = () => JSON.stringify(claude.requests.at(-1)!.messages.at(-1));
+  /** One question; Claude calls these tools in turn, then answers. */
+  const run = async (tools: Array<NonNullable<Reply["tool"]>>, chatId?: string, end: Reply = { text: "Done [[untested:heat]]" }) => {
+    claude.requests.length = 0;
+    script = (_b, n) => (tools[n - 1] ? { tool: tools[n - 1]! } : end);
+    const q = question("Fix it", chatId);
+    await post("/api/chef/ask", q);
+    const c = await finished(q.chatId);
+    return { chatId: q.chatId, answer: c.messages.at(-1)! };
+  };
+  const open = (id: string) => ({ name: "open_recipe", input: { recipe_id: id } });
+  const change = (id: string, text: string) => ({ name: "propose_recipe_change", input: { recipe_id: id, summary: "Less beef", edits: [{ part: "ingredient", action: "change", line: 1, text }] } });
+
+  it("saves a recipe change once, as a version from Chef that Restore undoes", async () => {
+    const id = recipes.createRecipe(db, draft).id;
+    recipes.setTimerPref(db, id, 0, 90);
+    const { chatId, answer } = await run([open(id), change(id, "300 g beef chuck, diced")]);
+    const p = answer.proposals[0]!;
+    expect(p).toMatchObject({ kind: "recipe", status: "pending", baseVersion: 1, changes: [{ before: "500 g beef chuck, diced", after: "300 g beef chuck, diced" }] });
+    expect(recipes.getRecipe(db, id)!.version.number).toBe(1);
+
+    const saved = await decide(p.id, "save");
+    expect(saved.proposal).toMatchObject({ status: "saved", savedVersion: 2 });
+    expect(saved.recipe).toMatchObject({ version: { number: 2, createdFrom: "tweak", changelog: "Less beef" }, timerPrefs: { "0": 90 } });
+    await decide(p.id, "save");
+    await decide(p.id, "skip");
+    expect(recipes.listVersions(db, id)).toHaveLength(2);
+
+    await run([], chatId);
+    expect(lastRequest()).toContain('The cook saved your change to \\"Beef ragù\\" (Less beef); it is now version 2');
+    await run([], chatId);
+    expect(lastRequest()).not.toContain("The cook saved");
+    const v1 = recipes.listVersions(db, id).find((v) => v.number === 1)!;
+    expect(recipes.restoreVersion(db, id, v1.id)!.body).toEqual(draft.body);
+  });
+
+  it("refuses to save over a recipe that changed, and makes Chef read it again first", async () => {
+    const id = recipes.createRecipe(db, draft).id;
+    const { chatId, answer } = await run([open(id), change(id, "300 g beef chuck")]);
+    recipes.addVersion(db, id, { ...draft.body, servings: 8 }, "Serves 8");
+    expect((await decide(answer.proposals[0]!.id, "save")).proposal.status).toBe("stale");
+    expect(recipes.getRecipe(db, id)!.body.servings).toBe(8);
+    const again = await run([change(id, "300 g beef chuck"), open(id), change(id, "300 g beef chuck")], chatId);
+    expect(JSON.stringify(claude.requests[1]!.messages.at(-1))).toContain("Open Beef ragù first");
+    expect(again.answer.proposals).toMatchObject([{ baseVersion: 2, status: "pending" }]);
+  });
+
+  it("adds a note, shopping items and a plan only on Save", async () => {
+    const { loadKitchen, syncKitchen } = await import("../kitchen");
+    const id = recipes.createRecipe(db, draft).id;
+    syncKitchen(db, [{ opId: "leek", at: Date.now(), t: "shop.add", id: "leek", name: "Leeks", amount: "2" }]);
+    const { answer } = await run([
+      { name: "propose_note", input: { recipe_id: id, text: "Skim the fat" } },
+      { name: "propose_shopping", input: { items: [{ name: "Leeks", amount: "2" }, { name: "Beef chuck", amount: "500 g", recipe_id: id }, { name: "Butter" }] } },
+      { name: "propose_week", input: { recipes: [{ recipe_id: id }] } },
+    ]);
+    const list = () => Object.values(loadKitchen(db).shop).map((i) => [i.name, i.amount, i.from[0]]);
+    const [note, shop, week] = answer.proposals;
+    expect(shop).toMatchObject({ items: [{ name: "Beef chuck" }, { name: "Butter" }] });
+    expect(list()).toHaveLength(1);
+    expect((await decide(note!.id, "save")).recipe!.notes[0]!.text).toBe("Skim the fat");
+    syncKitchen(db, [{ opId: "butter", at: Date.now(), t: "shop.add", id: "butter", name: "Butter", amount: "250 g" }]);
+    await decide(shop!.id, "save");
+    await decide(shop!.id, "save");
+    expect(list()).toEqual(expect.arrayContaining([["Leeks", "2", undefined], ["Beef chuck", "500 g", "Beef ragù"], ["Butter", "250 g", undefined]]));
+    expect(list()).toHaveLength(3);
+    expect((await decide(week!.id, "skip")).proposal.status).toBe("skipped");
+    expect(loadKitchen(db).week).toEqual({});
+  });
+
+  it("shows no card from an answer that failed", async () => {
+    const { answer } = await run([{ name: "propose_note", input: { recipe_id: recipeId, text: "x" } }], undefined, { stop: "refusal" });
+    expect(answer).toMatchObject({ status: "failed", proposals: [] });
+    expect(db.prepare("SELECT COUNT(*) AS n FROM chef_proposals WHERE message_id = ?").get(answer.id)).toEqual({ n: 0 });
   });
 });

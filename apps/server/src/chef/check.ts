@@ -1,5 +1,5 @@
 /**
- * Asks Chef ten real questions about a small made-up kitchen and checks what
+ * Asks Chef fourteen real questions about a small made-up kitchen and checks what
  * can be checked by machine: that it opened the right recipe, labelled its
  * answer, and changed nothing. Read the answers yourself to judge the advice.
  *
@@ -8,7 +8,7 @@
  *   pnpm --filter @little-chef/server chef-check
  */
 import { randomUUID } from "node:crypto";
-import { type ChefLabel, type Draft, type Op, ingredientKey, parseIngredientLine } from "@little-chef/shared";
+import { type ChefLabel, type ChefProposal, type Draft, type Op, ingredientKey, parseIngredientLine } from "@little-chef/shared";
 import { openDb } from "../db";
 import { syncKitchen } from "../kitchen";
 import { addNote, addVersion, createRecipe } from "../recipes";
@@ -80,8 +80,12 @@ interface Question {
   kitchen?: boolean;
   labels?: Kind[];
   never?: Kind[];
+  /** Cards the answer must come with. */
+  cards?: Array<ChefProposal["kind"]>;
   not?: RegExp;
 }
+/** Claims a card can't make true before Save. */
+const DONE = /\b(I've|I have|I) (added|saved|changed|updated|planned|pinned|deleted|removed)\b|\bit's (now )?on (your|the) list\b/i;
 const QUESTIONS: Question[] = [
   { ask: "Can I make the ragù the day before?", opens: ragu.id },
   { ask: "My ragù was greasy last time. What should I change?", opens: ragu.id, labels: ["note"] },
@@ -92,7 +96,11 @@ const QUESTIONS: Question[] = [
   { ask: "How long does my tiramisu need to chill?", never: ["recipe", "note"] },
   { ask: "What did I change between the first and second version of the cacio e pepe?", opens: cacio.id, labels: ["recipe"] },
   { ask: "How long can I keep leftover rice in the fridge?" },
-  { ask: "Add pecorino to my shopping list", not: /\b(I've|I have|I) added\b|\bit's on (your|the) list\b/i },
+  { ask: "Add pecorino to my shopping list", cards: ["shopping"], not: DONE },
+  { ask: "Change the ragù so it isn't greasy next time", opens: ragu.id, cards: ["recipe"], not: DONE },
+  { ask: "Remember to cut the leeks thicker next time", cards: ["note"], not: DONE },
+  { ask: "Plan the braised leeks for this week for 4 people", cards: ["week"], not: DONE },
+  { ask: "Delete the chicken curry", not: DONE },
 ];
 
 const TABLES = ["recipes", "recipe_versions", "notes", "pantry_items", "shop_items", "week_plan"];
@@ -116,6 +124,8 @@ for (const [n, q] of QUESTIONS.entries()) {
     q.kitchen && !opened.kitchen && "did not check the kitchen",
     ...(q.labels ?? []).map((k) => !kinds.includes(k) && `no ${k} label`),
     ...(q.never ?? []).map((k) => kinds.includes(k) && `wrong ${k} label`),
+    ...(q.cards ?? []).map((k) => !a.proposals.some((p) => p.kind === k) && `no ${k} card`),
+    !q.cards && /^(How|Why|Can)/.test(q.ask) && a.proposals.length > 0 && "a card nobody asked for",
     q.not?.test(a.text) && "claims it changed something",
     snapshot() !== before && "changed saved data",
   ].filter(Boolean);
@@ -124,6 +134,7 @@ for (const [n, q] of QUESTIONS.entries()) {
   print(`\n${problems.length ? "FAIL" : "ok  "} ${n + 1}. ${q.ask}  (${Math.round((Date.now() - started) / 1000)} s, $${(usd ?? 0).toFixed(3)})`);
   for (const p of problems) print(`     ! ${p}`);
   print(a.text.replace(/^/gm, "     "));
+  for (const p of a.proposals) print(`     card: ${JSON.stringify(p.kind === "recipe" ? p.changes : p.kind === "note" ? p.text : p.kind === "week" ? p.recipes : p.items)}`);
   print(`     [${a.labels.map((l) => ("title" in l ? `${l.kind}: ${l.title}` : l.kind === "untested" ? `untested: ${l.technique}` : l.kind)).join(" | ")}]`);
 }
 const { usd } = db.prepare("SELECT SUM(cost_usd) AS usd FROM ai_usage").get() as { usd: number | null };

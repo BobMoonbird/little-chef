@@ -1,4 +1,4 @@
-import type { ChefChat, ChefChatSummary, ChefSend, Draft, ImportJob, Op, Recipe, RecipeBody, SyncResponse, TimerInput, VersionSummary } from "@little-chef/shared";
+import type { ChefChat, ChefChatSummary, ChefProposal, ChefSend, Draft, ImportJob, Op, Recipe, RecipeBody, SyncResponse, TimerInput, VersionSummary } from "@little-chef/shared";
 
 export class ApiError extends Error {
   constructor(message: string, readonly status: number) {
@@ -70,6 +70,7 @@ export const api = {
   chefChat: (id: string) => req<ChefChat>("GET", `/api/chef/chats/${id}`),
   chefAsk: (q: ChefSend) => req<ChefChat>("POST", "/api/chef/ask", q),
   chefRetry: (id: string) => req<ChefChat>("POST", `/api/chef/chats/${id}/retry`),
+  chefDecide: (id: string, what: "save" | "skip") => req<{ proposal: ChefProposal; recipe: Recipe | null }>("POST", `/api/chef/proposals/${id}/${what}`),
   chefDelete: (id: string) => req<{ ok: true }>("DELETE", `/api/chef/chats/${id}`),
 
   pushKey: () => req<{ key: string }>("GET", "/api/push/key"),

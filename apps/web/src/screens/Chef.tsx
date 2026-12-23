@@ -1,9 +1,11 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { ChefChatSummary, ChefLabel, ChefMessage } from "@little-chef/shared";
+import type { ChefChatSummary, ChefLabel, ChefMessage, ChefProposal } from "@little-chef/shared";
 import { api } from "../api";
 import { askChef, useChat } from "../chef";
+import type { IconName } from "../icons";
 import { back, navigate } from "../router";
-import { useRecipe } from "../store";
+import { syncKitchen } from "../kitchen";
+import { putRecipe, useRecipe } from "../store";
 import { Empty, Icon, Spinner, TopBar, closeSheet, openSheet, toast } from "../ui";
 
 const IDEAS = ["What can I cook with what I have?", "What should I cook this week?", "How do I keep a cheese sauce smooth?"];
@@ -85,7 +87,7 @@ export function ChefChatScreen({ id }: { id: string }) {
       <ChatBar recipeId={chat?.recipeId ?? null} chatId={id} />
       <div className="log" role="log">
         {!chat && (error ? <Empty icon="cloud_off">{error}</Empty> : <Spinner />)}
-        {chat?.messages.map((m) => <Bubble key={m.id} m={m} onRetry={m === last ? () => void retry() : undefined} />)}
+        {chat?.messages.map((m) => <Bubble key={m.id} m={m} onRetry={m === last ? () => void retry() : undefined} onAsk={sending || running ? undefined : (t) => void send(t)} onDecided={load} />)}
       </div>
       <Compose value={draft} onChange={setDraft} onSend={() => void send(draft)} busy={sending || running || !chat} />
     </div>
@@ -204,7 +206,7 @@ function Compose({ value, onChange, onSend, busy }: { value: string; onChange: (
   );
 }
 
-function Bubble({ m, onRetry }: { m: ChefMessage; onRetry?: () => void }) {
+function Bubble({ m, onRetry, onAsk, onDecided }: { m: ChefMessage; onRetry?: () => void; onAsk?: (text: string) => void; onDecided: () => Promise<void> }) {
   if (m.role === "user") return <div className="msg me">{m.text}</div>;
   return (
     <div className="msg ai">
@@ -232,6 +234,105 @@ function Bubble({ m, onRetry }: { m: ChefMessage; onRetry?: () => void }) {
             <Label key={i} l={l} />
           ))}
         </div>
+      )}
+      {m.proposals.map((p) => (
+        <Card key={p.id} p={p} onAsk={onAsk} onDecided={onDecided} />
+      ))}
+    </div>
+  );
+}
+
+function cardHead(p: ChefProposal): { icon: IconName; title: string; to: string; saved: string } {
+  switch (p.kind) {
+    case "recipe":
+      return { icon: "edit", title: p.title, to: `/r/${p.recipeId}`, saved: `Saved as v${p.savedVersion}` };
+    case "note":
+      return { icon: "push_pin", title: `Note on ${p.title}`, to: `/r/${p.recipeId}`, saved: "Pinned" };
+    case "shopping":
+      return { icon: "shopping_cart", title: "Shopping list", to: "/pantry/list", saved: "On the list" };
+    case "week":
+      return { icon: "calendar_add_on", title: "This week", to: "/pantry/list", saved: "Planned" };
+  }
+}
+
+/** A change Chef suggests. Nothing happens until Save. */
+function Card({ p, onAsk, onDecided }: { p: ChefProposal; onAsk?: (text: string) => void; onDecided: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const decide = async (what: "save" | "skip") => {
+    setBusy(true);
+    try {
+      const { proposal, recipe } = await api.chefDecide(p.id, what);
+      if (recipe) await putRecipe(recipe);
+      if (proposal.status === "saved" && (p.kind === "shopping" || p.kind === "week")) void syncKitchen();
+      await onDecided();
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const { icon, title, to, saved } = cardHead(p);
+  return (
+    <div className={`prop ${p.status === "skipped" ? "off" : ""}`}>
+      <div className="row head">
+        <Icon name={icon} />
+        <b>{title}</b>
+      </div>
+      {p.kind === "recipe" &&
+        p.changes.map((c, i) => (
+          <div key={i} className="chg">
+            {c.before && <del>{c.before}</del>}
+            {c.after && <ins>{c.after}</ins>}
+          </div>
+        ))}
+      {p.kind === "note" && <div>{p.text}</div>}
+      {p.kind === "shopping" && (
+        <ul>
+          {p.items.map((i, n) => (
+            <li key={n}>
+              {i.name}
+              {i.amount && <span className="mut"> {i.amount}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {p.kind === "week" && (
+        <ul>
+          {p.recipes.map((r) => (
+            <li key={r.recipeId}>
+              {r.title}
+              <span className="mut"> {r.servings} serv.</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {p.status === "pending" && (
+        <div className="row acts">
+          <button className="btn x" disabled={busy} onClick={() => void decide("skip")}>
+            Skip
+          </button>
+          <button className="btn f" disabled={busy} onClick={() => void decide("save")}>
+            Save
+          </button>
+        </div>
+      )}
+      {p.status === "saved" && (
+        <button className="row done" onClick={() => navigate(to)}>
+          <Icon name="check_circle" fill />
+          {saved}
+        </button>
+      )}
+      {p.status === "skipped" && <div className="sm mut">Skipped</div>}
+      {p.status === "stale" && (
+        <>
+          <div className="sm">The recipe changed after Chef read it.</div>
+          <div className="row acts">
+            <button className="btn t" disabled={!onAsk} onClick={() => onAsk?.("The recipe has changed. Look at it again and update your suggestion.")}>
+              <Icon name="refresh" />
+              Look again
+            </button>
+          </div>
+        </>
       )}
     </div>
   );
