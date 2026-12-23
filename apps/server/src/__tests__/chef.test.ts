@@ -223,6 +223,7 @@ describe("recipe edits", () => {
     expect(r.changes).toContainEqual({ before: "Step 3: Serve.", after: null });
   });
   it("refuses edits that don't fit the recipe", () => {
+    expect(applyEdits({ ...body, steps: body.steps.map((s) => ({ ...s, title: "" })) }, [{ part: "step", action: "change", line: 2, text: "Add the tomatoes and the beef and simmer." }]).body.steps[1]!.title).toBe("");
     expect(() => applyEdits(body, [{ part: "step", action: "change", line: 9, text: "x" }])).toThrow("There is no step 9");
     expect(() => applyEdits(body, [{ part: "ingredient", action: "change", line: 1 }])).toThrow("needs text");
     expect(() => applyEdits(body, [{ part: "step", action: "remove", line: 1 }, { part: "step", action: "change", line: 1, text: "x" }])).toThrow("Two edits");
