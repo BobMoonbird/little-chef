@@ -12,6 +12,8 @@ export const ICONS = [
   // pantry, shopping list, Groceries
   "add_shopping_cart", "arrow_downward", "arrow_upward", "calendar_add_on", "check_box", "check_box_outline_blank", "cloud_done",
   "event_available", "expand_less", "inventory_2", "ios_share", "phone_iphone", "restaurant", "shopping_cart", "tune",
+  // Chef
+  "science",
 ] as const;
 
 export type IconName = (typeof ICONS)[number];

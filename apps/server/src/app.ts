@@ -3,8 +3,11 @@ import fsp from "node:fs/promises";
 import path from "node:path";
 import { Hono } from "hono";
 import type { Context } from "hono";
+import { streamSSE } from "hono/streaming";
 import { z } from "zod";
 import {
+  type ChefMessage,
+  ChefSendSchema,
   DraftSchema,
   LinkImportSchema,
   NoteInputSchema,
@@ -33,6 +36,7 @@ import {
   setTimerPref,
 } from "./recipes";
 import { loadKitchen, syncKitchen } from "./kitchen";
+import { ask, deleteChat, followAnswer, getChat, listChats, retry } from "./chef/chat";
 import { deleteTimer, saveSubscription, upsertTimer, vapidPublicKey } from "./push";
 import { lastClaudeOk } from "./claude";
 import { lastBackup } from "./backup-lib";
@@ -146,6 +150,51 @@ export function createApp(db: DB, config: Config) {
     const b = await body(c, SyncRequestSchema);
     if (b instanceof Response) return b;
     return c.json(syncKitchen(db, b.ops));
+  });
+
+  // ---- chef ---------------------------------------------------------------
+  // Asking returns at once; the answer runs on the server whether or not the
+  // phone keeps listening. The stream is a live view of it, and the chat itself
+  // always has the latest text for a phone whose stream was cut.
+  app.get("/api/chef/chats", (c) => c.json({ chats: listChats(db) }));
+  app.get("/api/chef/chats/:id", (c) => {
+    const chat = getChat(db, c.req.param("id"));
+    return chat ? c.json(chat) : c.json({ error: "Not found" }, 404);
+  });
+  app.delete("/api/chef/chats/:id", (c) => (deleteChat(db, c.req.param("id")) ? c.json({ ok: true }) : c.json({ error: "Not found" }, 404)));
+  app.post("/api/chef/ask", async (c) => {
+    const b = await body(c, ChefSendSchema);
+    if (b instanceof Response) return b;
+    const r = ask(db, b);
+    return r === "busy" ? c.json({ error: "Chef is still answering." }, 409) : c.json(r);
+  });
+  app.post("/api/chef/chats/:id/retry", (c) => {
+    const r = retry(db, c.req.param("id"));
+    return r ? c.json(r) : c.json({ error: "Nothing to try again." }, 409);
+  });
+  app.get("/api/chef/answers/:id/stream", (c) => {
+    const res = streamSSE(c, async (s) => {
+      const following: { stop: (() => void) | null } = { stop: null };
+      const finished = new Promise<void>((resolve) => {
+        s.onAbort(resolve);
+        following.stop = followAnswer(c.req.param("id"), (m) => {
+          void s.writeSSE({ data: JSON.stringify(m) });
+          if (m.status !== "running") resolve();
+        });
+        if (!following.stop) resolve();
+      });
+      const ping = setInterval(() => void s.write(": ping\n\n"), 10_000);
+      await finished;
+      clearInterval(ping);
+      following.stop?.();
+      // Tells the phone to read the saved chat, also when the answer had already finished.
+      await s.writeSSE({ event: "end", data: "" });
+    });
+    // Proxies must pass each event on as it comes instead of collecting or compressing them.
+    // Set here because streamSSE sets its own Cache-Control.
+    res.headers.set("Cache-Control", "no-cache, no-transform");
+    res.headers.set("X-Accel-Buffering", "no");
+    return res;
   });
 
   // ---- imports -----------------------------------------------------------

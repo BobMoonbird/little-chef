@@ -6,7 +6,7 @@ import { type DB, getSetting, now, setSetting } from "./db";
 import { log } from "./log";
 
 let client: Anthropic | null = null;
-function anthropic(): Anthropic {
+export function anthropic(): Anthropic {
   if (!config.anthropic.configured) throw new Error("No Claude API key is set on the server (ANTHROPIC_API_KEY). See docs/SETUP.md.");
   client ??= new Anthropic();
   return client;
@@ -74,12 +74,33 @@ Rules:
 
 type ImageInput = { data: Buffer; mime: "image/jpeg" | "image/png" | "image/webp" | "image/gif" };
 
-async function recordUsage(db: DB, feature: string, model: string, usage: Anthropic.Beta.BetaUsage | undefined, ok: boolean) {
+/** List prices in dollars per million tokens. */
+const PRICES: Array<{ model: string; input: number; output: number; cacheRead: number; cacheWrite: number }> = [
+  { model: "claude-opus-5-6", input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
+  { model: "claude-opus-5-5", input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
+  { model: "claude-haiku-5-5", input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 },
+];
+const WEB_SEARCH_USD = 0.01;
+
+export function costUsd(model: string, u: Anthropic.Beta.BetaUsage): number | null {
+  const p = PRICES.find((x) => model.startsWith(x.model));
+  if (!p) return null;
+  const tokens =
+    u.input_tokens * p.input + u.output_tokens * p.output + (u.cache_read_input_tokens ?? 0) * p.cacheRead + (u.cache_creation_input_tokens ?? 0) * p.cacheWrite;
+  return tokens / 1e6 + (u.server_tool_use?.web_search_requests ?? 0) * WEB_SEARCH_USD;
+}
+
+export async function recordUsage(db: DB, feature: string, model: string, usage: Anthropic.Beta.BetaUsage | undefined, ok: boolean, messageId: string | null = null) {
+  const cost = usage ? costUsd(model, usage) : ok ? null : 0;
   db.prepare(
-    "INSERT INTO ai_usage (at, feature, model, input_tokens, output_tokens, cache_read_tokens, ok) VALUES (?, ?, ?, ?, ?, ?, ?)",
-  ).run(now(), feature, model, usage?.input_tokens ?? 0, usage?.output_tokens ?? 0, usage?.cache_read_input_tokens ?? 0, ok ? 1 : 0);
+    `INSERT INTO ai_usage (at, feature, model, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, web_searches, cost_usd, message_id, ok)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    now(), feature, model, usage?.input_tokens ?? 0, usage?.output_tokens ?? 0, usage?.cache_read_input_tokens ?? 0,
+    usage?.cache_creation_input_tokens ?? 0, usage?.server_tool_use?.web_search_requests ?? 0, cost, messageId, ok ? 1 : 0,
+  );
   if (ok) setSetting(db, "last_claude_ok", now());
-  log.info("claude call", { feature, model, ok, input: usage?.input_tokens, output: usage?.output_tokens });
+  log.info("claude call", { feature, model, ok, input: usage?.input_tokens, output: usage?.output_tokens, cacheRead: usage?.cache_read_input_tokens, usd: cost });
 }
 
 export function lastClaudeOk(db: DB): string | null {

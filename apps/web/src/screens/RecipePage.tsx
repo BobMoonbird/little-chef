@@ -128,10 +128,14 @@ export function RecipePage({ id }: { id: string }) {
           ) : null}
           <Stars r={r} />
         </div>
+        <button className="btn f" style={{ width: "100%", marginBottom: 8 }} onClick={() => navigate(`/r/${id}/cook`)}>
+          <Icon name="skillet" />
+          Cook
+        </button>
         <div className="row" style={{ marginBottom: 8 }}>
-          <button className="btn f grow" onClick={() => navigate(`/r/${id}/cook`)}>
-            <Icon name="skillet" />
-            Cook
+          <button className="btn o grow" onClick={() => navigate(`/chef/r/${id}`)}>
+            <Icon name="chat_bubble" />
+            Ask Chef
           </button>
           <PlanButton r={r} servings={servings} />
         </div>
@@ -337,7 +341,7 @@ function PlanButton({ r, servings }: { r: Recipe; servings: number | null }) {
   const planned = !!k?.week[r.id];
   return (
     <button
-      className={`btn ${planned ? "t" : "o"}`}
+      className={`btn grow ${planned ? "t" : "o"}`}
       aria-pressed={planned}
       onClick={() => {
         if (planned) void act({ t: "week.del", recipeId: r.id });

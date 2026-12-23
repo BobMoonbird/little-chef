@@ -5,9 +5,9 @@ import { registerSW } from "virtual:pwa-register";
  * so it doesn't look for a new version on its own: check whenever the app comes
  * to the front and every 30 minutes. A new service worker takes over at once
  * (sw.ts) and the page reloads into the new version, but never in the middle
- * of cooking or editing: there it waits until the app goes to the background.
+ * of cooking, editing or a chat: there it waits until the app goes to the background.
  */
-const BUSY = [/\/cook$/, /\/edit$/, /^\/add\//, /^\/imports\//, /^\/pantry\/setup$/, /\/used$/];
+const BUSY = [/\/cook$/, /\/edit$/, /^\/add\//, /^\/imports\//, /^\/pantry\/setup$/, /\/used$/, /^\/chef(\/|$)/];
 
 export function startUpdates() {
   registerSW({
