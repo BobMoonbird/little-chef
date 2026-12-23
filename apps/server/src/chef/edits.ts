@@ -7,7 +7,7 @@ export const EditSchema = z.object({
   action: z.enum(["change", "add", "remove"]),
   line: z.number().int().min(0).describe("Line number as shown by open_recipe, always counted in the recipe as it is now. For add, the new line goes after this one; 0 puts it first."),
   text: z.string().optional().describe('The whole new line, for change and add. An ingredient reads like "100 g pancetta, diced"; a step is the full instruction.'),
-  title: z.string().optional().describe("Steps only: a header of 2 to 5 words, in the imperative."),
+  title: z.string().optional().describe("Steps only: a header of 2 to 5 words, in the imperative. Required for a new step; for a changed step, only if the header no longer fits."),
 });
 export type Edit = z.infer<typeof EditSchema>;
 
@@ -24,7 +24,8 @@ const stepText = (s: Step) => (s.title ? `${s.title}: ${s.text}` : s.text);
 function makeStep(text: string, title: string | undefined, old: Step | undefined): Step {
   const durationSec = findDurations(text)[0]?.seconds ?? null;
   return {
-    title: title?.trim() || old?.title || fallbackStepTitle(text),
+    // A changed step keeps its header unless Chef writes a new one; only a new step falls back to the first words.
+    title: title?.trim() || (old ? old.title : fallbackStepTitle(text)),
     text,
     durationSec,
     timerLabel: durationSec ? (old?.timerLabel ?? null) : null,

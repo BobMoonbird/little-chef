@@ -8,7 +8,7 @@
  *   pnpm --filter @little-chef/server chef-check
  */
 import { randomUUID } from "node:crypto";
-import { type ChefLabel, type ChefProposal, type Draft, type Op, ingredientKey, parseIngredientLine } from "@little-chef/shared";
+import { type ChefLabel, type ChefProposal, type Draft, type Op, fallbackStepTitle, ingredientKey, parseIngredientLine } from "@little-chef/shared";
 import { openDb } from "../db";
 import { syncKitchen } from "../kitchen";
 import { addNote, addVersion, createRecipe } from "../recipes";
@@ -29,7 +29,7 @@ function recipe(title: string, servings: number, totalMin: number, lines: string
     body: {
       title, servings, activeMin: null, totalMin, cuisine: null, tags: [],
       ingredients: lines.map((l) => parseIngredientLine(l).ingredient),
-      steps: steps.map((text) => ({ title: "", text, durationSec: null, timerLabel: null, temperatureC: null, critical: null, imageIds: [] })),
+      steps: steps.map((text) => ({ title: fallbackStepTitle(text), text, durationSec: null, timerLabel: null, temperatureC: null, critical: null, imageIds: [] })),
     },
     source: { type: "manual", name: null, author: null, url: null },
     warnings: [],
